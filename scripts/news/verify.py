@@ -24,12 +24,12 @@ TIME_RE = re.compile(r"지난\s?(?:주|달|해)|어제|그제|내일|올해|작�
 GENERIC_TERMS = {
     "ai", "api", "ui", "ux", "os", "db", "sql", "http", "https", "cpu", "gpu", "it", "js", "css", "html",
     "cs", "llm", "sdk", "cli", "ide", "pc", "app", "web", "dom", "tcp", "udp", "ip", "dns", "json", "xml",
-    "rest", "saas", "cloud", "ml", "pt", "a", "i",
+    "rest", "saas", "cloud", "ml", "pt", "a", "i", "token", "access", "refresh", "session", "cookie", "client", "server", "key", "id",
 }
 
 
 def _numbers_in(text: str) -> set[str]:
-    return {n.replace(",", "") for n in NUMBER_RE.findall(text)}
+        return {re.sub(r"\.0+$", "", n.replace(",", "")) for n in NUMBER_RE.findall(text)}
 
 
 def check_text(strict: str, loose: str, source_text: str) -> list[str]:
