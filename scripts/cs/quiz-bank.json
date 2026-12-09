@@ -264,5 +264,19 @@
   ],
   "answer_index": 2,
   "explanation": "CROSS JOIN은 조인 조건 없이 두 테이블의 모든 경우의 수를 곱하여 검색하는 방식이에요. 조인 조건을 만족하여 값이 일치하는 데이터만 교집합으로 가져오는 것은 INNER JOIN에 대한 설명이에요."
+ },
+ {
+  "date": "2026-12-10",
+  "topic": "null·undefined·undeclared·NaN",
+  "question": "자바스크립트의 null, undefined, undeclared, NaN에 대한 설명으로 올바른 것은 무엇인가요?",
+  "code": "",
+  "options": [
+   "null은 개발자가 빈 값을 명시적으로 할당했을 때 생기는 타입이다.",
+   "0을 0으로 나누면 undefined 결과가 출력된다.",
+   "undeclared는 let 변수가 초기화되기 전의 상태를 뜻한다.",
+   "var 변수를 선언 전에 참조하면 undeclared 상태가 된다."
+  ],
+  "answer_index": 0,
+  "explanation": "null은 개발자가 의도적으로 비어 있는 값을 할당했을 때 생기는 타입이에요. 0을 0으로 나누면 NaN이 나오며, undeclared는 선언 자체가 존재하지 않는 변수를 의미해요."
  }
 ]
