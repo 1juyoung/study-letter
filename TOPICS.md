@@ -3,6 +3,7 @@
 <!-- news-topics: 레터를 만들 때 표 맨 위에 한 줄씩 자동으로 추가됩니다 -->
 | 날짜 | 자세히 본 글 |
 |---|---|
+| 2026-12-16 | Show GN: BakeNative - 빌드 타임 스냅샷으로 Hermes 부팅 전 첫 화면을 그리는 RN 대안 프레임워크, 선제 대응 3년 차 - 네이버가 양자내성암호로 전환해 온 과정, 폭발하는 수요를 감당하는 토스증권 LLM 게이트웨이 구축기 |
 | 2026-12-15 | 체크섬의 승리: 2026년 하반기 Btrfs, bcachefs, OpenZFS, XFS, NTFS, ReFS 비교, 당근의 Inbound Traffic 안정성 향상기: HAProxy → NLB → Istio Ingress Gateway 구간의 타임아웃 트러블슈팅 |
 | 2026-12-14 | Chrome과 Edge, HTML `<install>` 태그로 PWA 설치 지원 |
 | 2026-12-13 | 토론: 이용자를 대신해 업무를 처리하는 개인용 AI 에이전트의 서비스 대리 접근과 권한 행사를 확대해야 하는가?, unslop-anything - AI 티가 나는 UI를 찾아 고치는 에이전트 스킬 |
