@@ -404,5 +404,19 @@
   ],
   "answer_index": 0,
   "explanation": "갱신 이상은 데이터 변경 시 일부만 수정되어 일관성이 깨지는 현상이에요. 튜플 삭제 시 데이터가 함께 지워지는 것은 삭제 이상, 불필요한 데이터를 추가해야 하는 것은 삽입 이상이에요."
+ },
+ {
+  "date": "2026-12-17",
+  "topic": "var·let·const",
+  "question": "다음 코드를 실행했을 때 나타나는 결과로 올바른 것은 무엇인가요?",
+  "code": "console.log(a); var a = 1; console.log(b); let b = 2;",
+  "options": [
+   "undefined가 출력된 후 2가 출력된다.",
+   "undefined가 출력된 후 ReferenceError가 발생한다.",
+   "ReferenceError가 발생한 후 2가 출력된다.",
+   "SyntaxError가 발생하여 아무것도 출력되지 않는다."
+  ],
+  "answer_index": 1,
+  "explanation": "var로 선언된 변수 a는 선언 전 접근 시 undefined를 반환하지만, let으로 선언된 변수 b는 선언 전에 접근하면 일시적 사각지대(TDZ)로 인해 참조 에러(ReferenceError)가 발생해요."
  }
 ]
