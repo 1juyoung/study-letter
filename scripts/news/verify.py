@@ -95,14 +95,56 @@ def check_batch(items: list[dict], sources: dict[str, str]) -> tuple[dict[str, d
     return passed, errors
 
 
+def debate_loose_text(debate: dict) -> str:
+    outline = debate.get("pt_outline") or {}
+    follow = [f"{q.get('question', '')} {q.get('answer_hint', '')}" for q in debate.get("follow_ups") or []]
+    return " ".join([debate.get("pt_angle", ""), debate.get("job_link", "")]
+                    + list(debate.get("counter_general") or []) + list(debate.get("basics") or [])
+                    + [str(outline.get(k, "")) for k in ("problem", "cause", "solution", "effect")] + follow)
+
+
 def check_debate(debate: dict, source_text: str) -> list[str]:
     if debate.get("insufficient"):
         return []
     errors: list[str] = []
     if not debate.get("issue", "").strip() or not debate.get("background", "").strip():
         errors.append("issue와 background를 써야 해요")
-    strict = " ".join([debate.get("background", ""), debate.get("issue", "")]
+    outline = debate.get("pt_outline") or {}
+    if not all(str(outline.get(k, "")).strip() for k in ("problem", "cause", "solution", "effect")):
+        errors.append("pt_outline의 problem, cause, solution, effect를 모두 써야 해요")
+    strict = " ".join([debate.get("background", ""), debate.get("why_now", ""), debate.get("issue", "")]
                       + list(debate.get("pros") or []) + list(debate.get("cons") or []))
-    loose = " ".join([debate.get("pt_angle", "")] + list(debate.get("counter_general") or []))
-    errors += check_text(strict, loose, source_text)
+    errors += check_text(strict, debate_loose_text(debate), source_text)
     return errors
+
+
+def check_terms(terms: list[dict], letter_text: str, exclude: set[str]) -> tuple[list[dict], list[str]]:
+    """레터 본문 용어 풀이 검사. 통과한 용어와 걸러 낸 이유를 돌려준다.
+    - term이 레터 본문에 그대로 있어야 한다 (본문에 없는 용어를 지어내지 않게)
+    - 이미 다룬 용어, 같은 날 중복은 뺀다
+    - 풀이에는 URL, 본문에 없는 숫자·시점 표현을 쓰면 안 된다
+    """
+    passed: list[dict] = []
+    dropped: list[str] = []
+    text_lower = letter_text.lower()
+    seen = {e.lower() for e in exclude}
+    for t in terms:
+        term = (t.get("term") or "").strip()
+        key = term.lower()
+        if not term or key not in text_lower:
+            dropped.append(f"{term or '(빈 용어)'}: 레터 본문에 없는 용어예요")
+            continue
+        if key in seen:
+            dropped.append(f"{term}: 이미 다룬 용어예요")
+            continue
+        if not (t.get("meaning") or "").strip():
+            dropped.append(f"{term}: 뜻이 비어 있어요")
+            continue
+        body = " ".join(str(t.get(k) or "") for k in ("full_name", "meaning", "example", "interview_use"))
+        errs = check_text("", body, letter_text)
+        if errs:
+            dropped.append(f"{term}: {' / '.join(errs)}")
+            continue
+        seen.add(key)
+        passed.append(t)
+    return passed, dropped

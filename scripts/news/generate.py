@@ -3,8 +3,10 @@
 흐름
 1. RSS 수집: 긱뉴스·블로그(본문 있음)와 한국경제(제목만)
 2. 긱뉴스·블로그: AI 요약(JSON, 30개씩) → 검사 → 실패 항목만 1번 재생성 → 그래도 실패면 제외
-3. 한국경제: AI가 제목만 보고 PT·토론 이슈 기사를 고름 → 그중 1개만 기사 페이지에서 본문을 가져와 토론 주제 정리 → 검사
-4. 마크다운 저장 → TOPICS.md 갱신 → 알림용 출력(GITHUB_OUTPUT)
+3. 신문(한국경제·매일경제·전자신문): AI가 제목만 보고 PT·토론 이슈 기사를 고름 → 토론 후보 순서대로 기사 본문을 가져와
+   토론 주제 정리(배경 지식, 3분 PT 뼈대, 꼬리질문 포함) → 검사
+4. 오늘의 용어: 꼭 알아야 할 용어(term-bank.json에서 아직 안 나온 것 3개) + 레터 본문에 나온 용어(AI가 2~3개 풀이 → 검사)
+5. 마크다운 저장 → TOPICS.md 갱신 → 알림용 출력(GITHUB_OUTPUT)
 
 로컬 테스트 (레포 파일은 건드리지 않고 결과만 out 파일로 저장):
     GEMINI_API_KEY=... python scripts/news/generate.py --out /tmp/news-test.md
@@ -13,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -23,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import gemini  # noqa: E402
 from fetch import BLOG_SOURCES, Article, collect, fetch_article_text  # noqa: E402
-from verify import check_batch, check_debate  # noqa: E402
+from verify import check_batch, check_debate, check_terms  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 HERE = Path(__file__).parent
@@ -33,6 +36,9 @@ TOPICS_FILE = ROOT / "TOPICS.md"
 PROMPT = (HERE / "prompt.md").read_text(encoding="utf-8")
 PROMPT_HEADLINES = (HERE / "prompt_headlines.md").read_text(encoding="utf-8")
 PROMPT_DEBATE = (HERE / "prompt_debate.md").read_text(encoding="utf-8")
+PROMPT_TERMS = (HERE / "prompt_terms.md").read_text(encoding="utf-8")
+TERM_BANK = json.loads((HERE / "term-bank.json").read_text(encoding="utf-8"))
+BANK_PER_DAY = 3  # 꼭 알아야 할 용어 개수 (하루마다 분야를 돌려 가며)
 APP_URL = "https://1juyoung.github.io/study-letter/"
 BATCH = 30
 MAX_PICKS = 10  # 이슈 헤드라인 최대 개수
@@ -132,23 +138,32 @@ def sid_is_blog(sid: str, articles: list[Article]) -> bool:
     return next((a.source in BLOG_SOURCES for a in articles if a.id == sid), False)
 
 
-# ---------- 한국경제: 이슈 헤드라인 + 토론 주제 ----------
+# ---------- 신문: 이슈 헤드라인 + 토론 주제 ----------
 
-def pick_headlines(headlines: list[Article], api_key: str, models: list[str]) -> tuple[list[str], str]:
+def pick_headlines(headlines: list[Article], api_key: str, models: list[str]) -> tuple[list[str], list[str]]:
     if not headlines:
-        return [], ""
-    prompt = PROMPT_HEADLINES + "\n[제목]\n" + "\n".join(f"[{h.id}] {h.title}" for h in headlines)
+        return [], []
+    prompt = PROMPT_HEADLINES + "\n[제목]\n" + "\n".join(f"[{h.id}] ({h.source}) {h.title}" for h in headlines)
     result = gemini.call(prompt, gemini.HEADLINES_SCHEMA, api_key, models)
     valid = {h.id for h in headlines}
     picks = list(dict.fromkeys(p for p in result.get("picks", []) if p in valid))[:MAX_PICKS]
-    debate_pick = result.get("debate_pick", "")
-    return picks, debate_pick if debate_pick in valid else ""
+    debate_picks = list(dict.fromkeys(p for p in result.get("debate_picks", []) if p in valid))[:3]
+    return picks, debate_picks
+
+
+def first_debate(candidates: list[Article], api_key: str, models: list[str]) -> tuple[Article | None, dict | None]:
+    """토론 후보를 순서대로 시도한다. 본문을 못 가져오거나 검사를 통과 못 하면 다음 후보로."""
+    for article in candidates:
+        debate = make_debate(article, api_key, models)
+        if debate:
+            return article, debate
+    return None, None
 
 
 def make_debate(article: Article, api_key: str, models: list[str]) -> dict | None:
     body = fetch_article_text(article.link)
     if len(body) < 300:  # 본문을 못 가져왔거나 너무 짧으면 토론 주제 없이 진행
-        print("  토론 주제: 기사 본문이 부족해서 건너뛰어요", file=sys.stderr)
+        print(f"  토론 주제: 기사 본문이 부족해서 건너뛰어요 ({article.source})", file=sys.stderr)
         return None
     source_text = f"{article.title}\n{body}"
     prompt = f"{PROMPT_DEBATE}\n[원문]\n제목: {article.title}\n본문: {body}"
@@ -166,6 +181,63 @@ def make_debate(article: Article, api_key: str, models: list[str]) -> dict | Non
     return None
 
 
+# ---------- 오늘의 용어 ----------
+
+def covered_terms() -> dict[str, str]:
+    """지난 레터들의 front matter terms: 에서 이미 다룬 용어와 마지막으로 다룬 날짜를 모은다."""
+    seen: dict[str, str] = {}
+    for f in sorted(LETTER_DIR.glob("????-??-??.md")):
+        m = re.search(r"^terms:\s*(.+)$", f.read_text(encoding="utf-8").split("\n---", 1)[0], re.M)
+        if m:
+            for t in m.group(1).split(" | "):
+                if t.strip():
+                    seen[t.strip()] = f.stem
+    return seen
+
+
+def pick_bank_terms(now: datetime, covered: dict[str, str]) -> list[dict]:
+    """term-bank.json에서 날짜마다 분야를 돌려 가며, 분야별로 아직 안 다룬(없으면 가장 오래전에 다룬) 용어를 1개씩 고른다."""
+    cats = TERM_BANK["categories"]
+    start = now.date().toordinal() % len(cats)
+    picked = []
+    for i in range(min(BANK_PER_DAY, len(cats))):
+        cat = cats[(start + i) % len(cats)]
+        pool = [t for t in TERM_BANK["terms"] if t["category"] == cat]
+        pool.sort(key=lambda t: covered.get(t["term"], ""))  # 안 다룬 것("")이 먼저, 그다음 오래된 순
+        if pool:
+            picked.append(pool[0])
+    return picked
+
+
+def letter_text_for_terms(items: dict[str, dict], highlights: list[str], headlines: list[Article],
+                          picks: list[str], debate: dict | None) -> str:
+    parts = []
+    if debate:
+        parts += [debate.get("issue", ""), debate.get("background", ""), debate.get("why_now", "")]
+        parts += list(debate.get("pros") or []) + list(debate.get("cons") or []) + list(debate.get("basics") or [])
+    for sid in highlights:
+        parts += [items[sid].get("easy_summary", ""), items[sid].get("why_it_matters", "")]
+    head_by_id = {h.id: h for h in headlines}
+    parts += [head_by_id[h].title for h in picks]
+    return "\n".join(p for p in parts if p)
+
+
+def make_letter_terms(text: str, exclude: set[str], api_key: str, models: list[str]) -> list[dict]:
+    if len(text) < 100:
+        return []
+    prompt = (f"{PROMPT_TERMS}\n[이미 다룬 용어]\n{', '.join(sorted(exclude)) or '(없음)'}"
+              f"\n\n[오늘 레터 본문]\n{text}")
+    try:
+        result = gemini.call(prompt, gemini.TERMS_SCHEMA, api_key, models)
+    except RuntimeError as e:  # 용어 풀이가 실패해도 레터는 나간다
+        print(f"::warning::오늘의 용어 생성 실패: {e}", file=sys.stderr)
+        return []
+    terms, dropped = check_terms(result.get("terms", []), text, exclude)
+    for d in dropped:
+        print(f"  용어 제외 {d}", file=sys.stderr)
+    return terms[:3]
+
+
 # ---------- 마크다운 ----------
 
 def md_text(text: str) -> str:
@@ -178,7 +250,8 @@ def tags(a: Article, item: dict) -> str:
 
 def render(now: datetime, articles: list[Article], items: dict[str, dict], highlights: list[str],
            failed: dict[str, list[str]], headlines: list[Article], picks: list[str],
-           debate_article: Article | None, debate: dict | None) -> tuple[str, str, str]:
+           debate_article: Article | None, debate: dict | None,
+           bank_terms: list[dict], letter_terms: list[dict]) -> tuple[str, str, str]:
     by_id = {a.id: a for a in articles}
     head_by_id = {h.id: h for h in headlines}
     listed = [a for a in articles if a.id in items]
@@ -190,14 +263,26 @@ def render(now: datetime, articles: list[Article], items: dict[str, dict], highl
     else:
         title = "기술 뉴스"
     summary = f"새 글 {len(listed)}개, 이슈 헤드라인 {len(picks)}개" + (", 토론 주제 1개" if debate else "")
+    all_terms = [t["term"].replace("|", "/").strip() for t in bank_terms + letter_terms]
+    if all_terms:
+        summary += f", 용어 {len(all_terms)}개"
 
     lines = ["---", f"title: {title.replace(chr(10), ' ')}", f"summary: {summary}",
-             f"generated_at: {now.isoformat(timespec='seconds')}", "---", ""]
+             f"generated_at: {now.isoformat(timespec='seconds')}"]
+    if all_terms:
+        lines.append(f"terms: {' | '.join(all_terms)}")
+    lines += ["---", ""]
+    ai_note = "(AI 정리 · 원문 근거 아님)"
 
     if debate and debate_article:
         lines += ["## 오늘의 토론 주제", "", f"### {debate['issue'].strip()}", "",
                   f"`{debate_article.source}` {md_text(debate_article.title)}", "",
-                  debate["background"].strip(), ""]
+                  "**무슨 일이에요?**", "", debate["background"].strip(), ""]
+        if debate.get("why_now", "").strip():
+            lines += ["**왜 지금 이슈예요?**", "", debate["why_now"].strip(), ""]
+        basics = [b.strip() for b in debate.get("basics") or [] if b.strip()]
+        if basics:
+            lines += [f"**먼저 알아 둘 배경 지식** {ai_note}", ""] + [f"- {b}" for b in basics] + [""]
         for label, key in (("찬성", "pros"), ("반대", "cons")):
             reasons = [r.strip() for r in debate.get(key) or [] if r.strip()]
             if reasons:
@@ -209,7 +294,42 @@ def render(now: datetime, articles: list[Article], items: dict[str, dict], highl
         if debate.get("pt_angle", "").strip():
             lines += ["**PT로 풀어 본다면** (AI가 제안한 관점이라 원문 근거가 아니에요)", "",
                       debate["pt_angle"].strip(), ""]
+        outline = debate.get("pt_outline") or {}
+        if all(str(outline.get(k, "")).strip() for k in ("problem", "cause", "solution", "effect")):
+            lines += [f"**3분 PT 뼈대** {ai_note}", ""]
+            for n, (label, key) in enumerate((("문제", "problem"), ("원인", "cause"),
+                                              ("해결책", "solution"), ("기대 효과", "effect")), 1):
+                lines.append(f"{n}. **{label}** — {str(outline[key]).strip()}")
+            lines.append("")
+        follow = [q for q in debate.get("follow_ups") or [] if q.get("question", "").strip()]
+        if follow:
+            lines += [f"**예상 꼬리질문** {ai_note}", ""]
+            for q in follow:
+                lines += [f"- **Q.** {q['question'].strip()}", f"  - {q.get('answer_hint', '').strip()}"]
+            lines.append("")
+        if debate.get("job_link", "").strip():
+            lines += [f"> **내 직무와 연결하면** {debate['job_link'].strip()}", ""]
         lines += [f"[원문 보기]({debate_article.link})", ""]
+
+    if bank_terms or letter_terms:
+        lines += ["## 오늘의 용어", ""]
+        groups = [("꼭 알아 둘 용어", bank_terms, None), ("오늘 레터에 나온 용어", letter_terms, ai_note)]
+        for heading, terms, note in groups:
+            if not terms:
+                continue
+            lines += [f"**{heading}**" + (f" {note}" if note else ""), ""]
+            for t in terms:
+                tag = f" `{t['category']}`" if t.get("category") else ""
+                full = f" ({md_text(t['full_name'])})" if (t.get("full_name") or "").strip() else ""
+                lines += [f"### {md_text(t['term'])}{full}", ""]
+                if tag:
+                    lines += [tag.strip(), ""]
+                lines += [t["meaning"].strip(), ""]
+                if (t.get("example") or "").strip():
+                    lines += [f"- **쉽게 말하면** {t['example'].strip()}"]
+                if (t.get("interview_use") or "").strip():
+                    lines += [f"- **면접에서는** \"{t['interview_use'].strip()}\""]
+                lines.append("")
 
     if highlights:
         lines += ["## 자세히 볼 글", ""]
@@ -226,8 +346,8 @@ def render(now: datetime, articles: list[Article], items: dict[str, dict], highl
             lines += [f"[원문 보기]({a.link})", ""]
 
     if picks:
-        lines += ["## 오늘의 이슈 헤드라인", "", "PT·토론 면접 주제가 될 만한 한국경제 기사예요.", ""]
-        lines += [f"- [{md_text(head_by_id[h].title)}]({head_by_id[h].link})" for h in picks] + [""]
+        lines += ["## 오늘의 이슈 헤드라인", "", "PT·토론 면접 주제가 될 만한 신문 기사예요.", ""]
+        lines += [f"- [{md_text(head_by_id[h].title)}]({head_by_id[h].link}) `{head_by_id[h].source}`" for h in picks] + [""]
 
     rest = [a for a in listed if a.id not in highlights]
     if rest:
@@ -307,16 +427,23 @@ def main() -> int:
     refill_geek_highlight(articles, items, api_key, models)
     highlights = pick_highlights(articles, items)
 
-    picks, debate_pick = pick_headlines(headlines, api_key, models)
-    debate_article = next((h for h in headlines if h.id == debate_pick), None)
-    debate = make_debate(debate_article, api_key, models) if debate_article else None
+    picks, debate_picks = pick_headlines(headlines, api_key, models)
+    head_by_id = {h.id: h for h in headlines}
+    debate_article, debate = first_debate([head_by_id[d] for d in debate_picks], api_key, models)
+
+    covered = covered_terms()
+    bank_terms = pick_bank_terms(now, covered)
+    exclude = set(covered) | {t["term"] for t in bank_terms}
+    letter_terms = make_letter_terms(letter_text_for_terms(items, highlights, headlines, picks, debate),
+                                     exclude, api_key, models)
 
     if not items and not picks:
         print("::error::레터에 넣을 글이 하나도 없어요.", file=sys.stderr)
         write_output(created="false", failed="true")
         return 1
 
-    markdown, title, summary = render(now, articles, items, highlights, failed, headlines, picks, debate_article, debate)
+    markdown, title, summary = render(now, articles, items, highlights, failed, headlines, picks, debate_article, debate,
+                                      bank_terms, letter_terms)
 
     if args.out:
         Path(args.out).write_text(markdown, encoding="utf-8")

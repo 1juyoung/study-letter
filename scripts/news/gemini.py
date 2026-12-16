@@ -50,11 +50,20 @@ ITEMS_SCHEMA = {
     "required": ["items"],
 }
 
-# 한국경제 제목 고르기
+# 신문 기사 제목 고르기 (debate_picks: 토론 주제 후보, 좋은 순서. 본문을 못 가져오면 다음 후보로)
 HEADLINES_SCHEMA = {
     "type": "OBJECT",
-    "properties": {"picks": _STR_LIST, "debate_pick": _STR},
-    "required": ["picks", "debate_pick"],
+    "properties": {"picks": _STR_LIST, "debate_picks": _STR_LIST},
+    "required": ["picks", "debate_picks"],
+}
+
+_QA_LIST = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {"question": _STR, "answer_hint": _STR},
+        "required": ["question", "answer_hint"],
+    },
 }
 
 # 오늘의 토론 주제
@@ -68,8 +77,34 @@ DEBATE_SCHEMA = {
         "cons": _STR_LIST,
         "pt_angle": _STR,
         "counter_general": _STR_LIST,
+        "why_now": _STR,
+        "basics": _STR_LIST,
+        "pt_outline": {
+            "type": "OBJECT",
+            "properties": {"problem": _STR, "cause": _STR, "solution": _STR, "effect": _STR},
+            "required": ["problem", "cause", "solution", "effect"],
+        },
+        "follow_ups": _QA_LIST,
+        "job_link": _STR,
     },
-    "required": ["insufficient", "background", "issue", "pros", "cons", "pt_angle", "counter_general"],
+    "required": ["insufficient", "background", "issue", "pros", "cons", "pt_angle", "counter_general",
+                 "why_now", "basics", "pt_outline", "follow_ups", "job_link"],
+}
+
+# 오늘의 용어 (레터 본문에 나온 용어)
+TERMS_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "terms": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {"term": _STR, "full_name": _STR, "meaning": _STR, "example": _STR, "interview_use": _STR},
+                "required": ["term", "full_name", "meaning", "example", "interview_use"],
+            },
+        },
+    },
+    "required": ["terms"],
 }
 
 

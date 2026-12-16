@@ -23,17 +23,20 @@ SUMMARY_SOURCES = [
     ("SW마에스트로", "https://rss.blog.naver.com/sw_maestro.xml"),
 ]
 # 우아한형제들 기술블로그는 프로그램 접근을 403으로 막고 있어서 뺐다 (우회하지 않음)
-# 제목만 쓰는 소스 (RSS에 본문이 거의 없음). 토론 주제로 고른 기사 1개만 페이지에서 본문을 가져온다.
+# 제목만 쓰는 소스 (RSS에 본문이 거의 없음). 토론 주제로 고른 기사만 페이지에서 본문을 가져온다.
+# 피드 하나를 못 읽어도 경고만 남기고 나머지로 진행한다.
 HEADLINE_SOURCES = [
     ("한국경제", "https://www.hankyung.com/feed/it"),
     ("한국경제", "https://www.hankyung.com/feed/finance"),
+    ("매일경제", "https://www.mk.co.kr/rss/30000001/"),  # 헤드라인
+    ("전자신문", "https://rss.etnews.com/Section901.xml"),  # 주소는 첫 실행 로그로 확인 필요
 ]
 BLOG_SOURCES = {"토스", "카카오", "네이버 D2", "당근", "SW마에스트로"}
 
 # PT·토론 면접과 거리가 먼 시황·주가 기사는 제목으로 먼저 거른다 (AI에 넘기지 않음)
 MARKET_NOISE = ["특징주", "코스피", "코스닥", "마감", "급등", "급락", "폭락", "목표주가", "목표가", "환율", "시황",
                 "상한가", "하한가", "주가", "증시", "장중", "개장", "순매수", "순매도", "사이드카", "종목", "랠리"]
-MAX_HEADLINES = 40  # 거르고 남은 한국경제 제목 중 최신순 최대 개수 (AI는 제목만 읽으므로 가벼움)
+MAX_HEADLINES = 60  # 거르고 남은 신문 제목 중 최신순 최대 개수 (AI는 제목만 읽으므로 가벼움)
 MAX_TEXT = 2000  # 요약용 원문 길이
 MAX_ARTICLE_TEXT = 6000  # 토론 주제용 기사 본문 길이
 USER_AGENT = "study-letter/1.0 (+https://github.com/1juyoung/study-letter)"
@@ -107,7 +110,7 @@ def _read_feeds(sources, since: datetime, until: datetime, with_text: bool) -> l
 
 
 def collect(since: datetime, until: datetime) -> tuple[list[Article], list[Article]]:
-    """(요약할 글, 한국경제 제목) 두 묶음을 돌려준다."""
+    """(요약할 글, 신문 기사 제목) 두 묶음을 돌려준다."""
     articles = sorted(_read_feeds(SUMMARY_SOURCES, since, until, with_text=True), key=lambda a: a.published)
     for i, a in enumerate(articles, 1):
         a.id = f"N{i}"
@@ -117,14 +120,14 @@ def collect(since: datetime, until: datetime) -> tuple[list[Article], list[Artic
     headlines = sorted((h for h in headlines if h not in noise), key=lambda a: a.published, reverse=True)[:MAX_HEADLINES]
     for i, h in enumerate(headlines, 1):
         h.id = f"H{i}"
-    print(f"한국경제: 시황 기사 {len(noise)}개 제외, 제목 {len(headlines)}개 사용", file=sys.stderr)
+    print(f"신문 제목: 시황 기사 {len(noise)}개 제외, 제목 {len(headlines)}개 사용", file=sys.stderr)
     return articles, headlines
 
 
 class _ArticleBody(HTMLParser):
     """기사 페이지에서 본문 영역(id/class에 article 본문 표시가 있는 div)의 글자만 모은다."""
 
-    BODY_MARKERS = ("articletxt", "article-body", "article_body", "articlebody")
+    BODY_MARKERS = ("articletxt", "article-body", "article_body", "articlebody", "news_cnt_detail_wrap")
     SKIP_TAGS = {"script", "style", "figcaption", "button"}
 
     def __init__(self) -> None:
@@ -135,7 +138,7 @@ class _ArticleBody(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        marker = f"{attrs.get('id', '')} {attrs.get('class', '')}".lower()
+        marker = f"{attrs.get('id', '')} {attrs.get('class', '')} {attrs.get('itemprop', '')}".lower()
         if self.depth:
             if tag == "div":
                 self.depth += 1
