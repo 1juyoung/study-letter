@@ -558,5 +558,19 @@
   ],
   "answer_index": 1,
   "explanation": "제2정규화는 복합키의 일부에만 종속되는 부분 함수 종속을 제거하여 완전 함수 종속을 만족시키는 과정이에요. 1번은 3정규화, 3번은 1정규화에 대한 설명이며, 정규화는 데이터 중복을 허용하지 않는 것이 핵심 목표예요."
+ },
+ {
+  "date": "2026-12-24",
+  "topic": "호이스팅",
+  "question": "다음 자바스크립트 코드의 실행 결과로 올바른 것은 무엇인가요?",
+  "code": "console.log(a);\nvar a = 2;",
+  "options": [
+   "2",
+   "undefined",
+   "ReferenceError",
+   "TypeError"
+  ],
+  "answer_index": 1,
+  "explanation": "var로 선언된 변수는 호이스팅될 때 선언과 초기화가 동시에 이루어져 console.log 시점에 undefined를 출력해요."
  }
 ]
