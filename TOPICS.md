@@ -3,6 +3,7 @@
 <!-- news-topics: 레터를 만들 때 표 맨 위에 한 줄씩 자동으로 추가됩니다 -->
 | 날짜 | 자세히 본 글 |
 |---|---|
+| 2026-12-24 | 토론: 인공지능 지능 수준에 상한선을 두고 연방정부 차원의 전담 감독기관을 신설해 규제해야 하는가?, 일반 Rust 코드로 최적화된 CUDA보다 18% 더 빠르게, 하루 160억 건의 이벤트를 필요한 팀에 실시간으로: Event Bus, 16 billion events a day, delivered in real time to the teams that need them: Event Bus |
 | 2026-12-23 | 토론: 지분적립형·이익공유형 중심의 공공 주택 공급 정책을 확대 추진해야 하는가?, Vercel tui - TypeScript 터미널 앱을 Node.js 없이 실행할 수 있는 단일 파일로 빌드, 페이퍼 제로 #4: 스캐너에 올리면 끝, 버튼 한 번으로 OCR까지 |
 | 2026-12-22 | Show GN: artifact-renderer - AI에게 HTML 대신 JSON 스펙을 쓰게 하는 로컬 아티팩트 렌더러, 페이퍼 제로 #3: 팩스로 온 서류도 종이 없이, 받는 순간부터 화면에서 처리까지, Building a Data Monitoring System Where Anyone Can Create Monitors |
 | 2026-12-21 | 토론: 미국 정부의 GPU 킬스위치 규제 추진에 대응해 국내 데이터센터 및 클라우드 업계의 보안과 사용자 검증 체계를 강화해야 하는가, Go vs Rust: 컴파일, 메모리 관리, 동시성 처리 방식은 어떻게 다를까? |
