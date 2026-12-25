@@ -586,5 +586,33 @@
   ],
   "answer_index": 1,
   "explanation": "중앙처리장치(CPU)는 비교와 연산을 하는 산술논리연산장치(ALU), 명령어 해석을 맡는 제어장치, 빠른 기억 장소인 레지스터로 구성되어 있어요. 주소 버스는 단방향 통로이며, 데이터 버스와 제어 버스는 양방향 통로예요. 보조기억장치는 영구적으로 자료를 보관하는 장치예요."
+ },
+ {
+  "date": "2026-12-26",
+  "topic": "CORS",
+  "question": "CORS(Cross-Origin Resource Sharing) 동작 메커니즘에 대한 설명으로 올바르지 않은 것은 무엇인가요?",
+  "code": "",
+  "options": [
+   "사전 요청(preflight)은 HTTP OPTIONS 메서드를 사용하여 수행돼요.",
+   "Access-Control-Max-Age 헤더로 사전 요청 결과를 브라우저에 저장할 기간을 설정할 수 있어요.",
+   "모든 AJAX 요청 실패는 사전 요청(preflight) 응답 문제 때문에만 발생해요.",
+   "조건을 만족하는 단순 요청(Simple Request)은 사전 요청 없이 본 요청을 먼저 보내고 응답 헤더를 검사해요."
+  ],
+  "answer_index": 2,
+  "explanation": "GET, HEAD, POST 등의 단순 요청 조건에 해당하는 요청은 사전 요청(preflight) 과정 없이 본 요청을 직접 보낸 뒤 응답 헤더를 검사해요. 따라서 모든 CORS 요청 실패가 사전 요청 때문인 것은 아니에요."
+ },
+ {
+  "date": "2026-12-26",
+  "topic": "CORS",
+  "question": "다음 중 CORS 단순 요청(Simple Request)의 Content-Type 헤더로 허용되는 형식으로 올바른 것은 무엇인가요?",
+  "code": "",
+  "options": [
+   "application/json",
+   "multipart/form-data",
+   "application/xml",
+   "text/xml"
+  ],
+  "answer_index": 1,
+  "explanation": "단순 요청의 Content-Type 헤더 값으로 허용되는 combinations 타입은 application/x-www-form-urlencoded, multipart/form-data, text/plain 3가지뿐이에요. application/json 등은 단순 요청 조건을 만족하지 않아 preflight 요청이 발생해요."
  }
 ]
