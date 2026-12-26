@@ -3,6 +3,7 @@
 <!-- news-topics: 레터를 만들 때 표 맨 위에 한 줄씩 자동으로 추가됩니다 -->
 | 날짜 | 자세히 본 글 |
 |---|---|
+| 2026-12-26 | 토론: 의료 접근성 개선과 골든타임 확보를 위해 원격 로봇 시술 및 원격 의료 시스템을 적극 도입해야 하는가?, Ladybird 2026.52.0 알파 - Bitwarden 자동 입력 개선 |
 | 2026-12-25 | 토론: 사생활 보호 장치가 미흡한 스마트 안경 제품의 판매 및 데이터 활용을 법적으로 금지해야 하는가?, AI 에이전트 샌드박스를 위한 Firecracker와 gVisor 비교, 하루 5만 개의 Spark 애플리케이션을 관측하고 최적화하기, How We Monitor and Optimize 50,000 Spark Applications a Day |
 | 2026-12-24 | 토론: 인공지능 지능 수준에 상한선을 두고 연방정부 차원의 전담 감독기관을 신설해 규제해야 하는가?, 일반 Rust 코드로 최적화된 CUDA보다 18% 더 빠르게, 하루 160억 건의 이벤트를 필요한 팀에 실시간으로: Event Bus, 16 billion events a day, delivered in real time to the teams that need them: Event Bus |
 | 2026-12-23 | 토론: 지분적립형·이익공유형 중심의 공공 주택 공급 정책을 확대 추진해야 하는가?, Vercel tui - TypeScript 터미널 앱을 Node.js 없이 실행할 수 있는 단일 파일로 빌드, 페이퍼 제로 #4: 스캐너에 올리면 끝, 버튼 한 번으로 OCR까지 |
